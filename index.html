@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Echoes Conservatory</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ background:#100d0b;
+ color:#e8d4a0;
+ font-family:Georgia,serif;
+ text-align:center;
+}
+
+button{
+ background:#a98237;
+ color:#160f08;
+ border:1px solid #e2bd70;
+ padding:12px 18px;
+ cursor:pointer;
+ font-weight:bold;
+ border-radius:5px;
+}
+
+button:hover{background:#e2bd70}
+
+.screen{min-height:100vh;padding:35px 15px}
+h1{letter-spacing:3px;color:#e5c47d}
+#game{display:none}
+
+#mazeWrap{
+ display:flex;
+ justify-content:center;
+ align-items:flex-start;
+ gap:18px;
+ flex-wrap:wrap;
+ margin:20px auto;
+}
+
+#maze{
+ display:grid;
+ grid-template-columns:repeat(25,18px);
+ grid-template-rows:repeat(25,18px);
+ border:2px solid #b58b45;
+}
+
+.cell{
+ width:18px;
+ height:18px;
+ background:#17120f;
+}
+
+.wall{background:#4b3425}
+.player{background:#e8c46f}
+.key{background:#a52c39}
+.exit{background:#d8a83e}
+.fog{background:#080707}
+.hintPath {
+  position: relative;
+}
+
+.hintPath::after {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background: white;
+  border-radius: 50%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 5px white;
+  pointer-events: none;
+}
+
+#sidePanel{min-width:140px}
+
+#controls{
+ display:grid;
+ grid-template-columns:repeat(3,48px);
+ gap:5px;
+ justify-content:center;
+ margin:10px auto;
+}
+
+#controls button{padding:12px 5px}
+
+#hintBtn{
+ margin-top:12px;
+ background:#5b2028;
+ color:#f5dca5;
+}
+
+#message{min-height:30px}
+
+#challenge{
+ display:none;
+ position:fixed;
+ inset:0;
+ background:#000e;
+ justify-content:center;
+ align-items:center;
+ padding:20px;
+ z-index:10;
+}
+
+.panel{
+ background:#211812;
+ border:1px solid #c49a50;
+ padding:25px;
+ max-width:420px;
+ width:100%;
+}
+
+input{
+ padding:12px;
+ width:100%;
+ margin:12px 0;
+ background:#f5ead3;
+ border:1px solid #c49a50;
+}
+
+#media img{
+ max-width:100%;
+ max-height:230px;
+ object-fit:contain;
+}
+
+audio{width:100%;margin:12px 0}
+#ending{display:none}
+
+@media(max-width:600px){
+ #maze{
+  grid-template-columns:repeat(25,12px);
+  grid-template-rows:repeat(25,12px);
+ }
+ .cell{width:12px;height:12px}
+ #mazeWrap{gap:10px}
+}
+</style>
+</head>
+
+<body>
+
+<!-- WELCOME -->
+<section id="welcome" class="screen">
+ <h1>THE ECHOES CONSERVATORY</h1>
+ <p>INSTITUTE OF MUSICAL KNOWLEDGE & DISCOVERY</p>
+ <p><i>Every echo holds a story untold.</i></p>
+
+ <br>
+
+ <p>Four echoes have been scattered throughout the forgotten corridors.</p>
+ <p>Find them. Solve their riddles. Discover what lies beyond.</p>
+
+ <button onclick="startGame()">ENTER THE LABYRINTH</button>
+</section>
+
+<!-- GAME -->
+<section id="game" class="screen">
+
+ <h1>THE FORGOTTEN CORRIDORS</h1>
+
+ <p>Keys: <span id="count">0</span> / 4</p>
+
+ <div id="mazeWrap">
+
+  <div id="maze"></div>
+  <div id="finalDoor" style="display:none;">
+  🎼
+</div>
+
+  <div id="sidePanel">
+   <p>CONTROLS</p>
+
+   <div id="controls">
+    <span></span>
+    <button onclick="move(0,-1)">↑</button>
+    <span></span>
+
+    <button onclick="move(-1,0)">←</button>
+    <button onclick="move(0,1)">↓</button>
+    <button onclick="move(1,0)">→</button>
+   </div>
+
+   <hr>
+
+   <p>HINT SYSTEM</p>
+
+   <button id="hintBtn" onclick="openHint()">
+    REQUEST HINT
+   </button>
+
+   <p>Hints: <span id="hintCount">0</span> / 3</p>
+   <p id="hintStatus">3 hints available</p>
+  </div>
+
+ </div>
+
+ <p id="message">Find all four keys.</p>
+ <p>Keyboard: Arrow keys or WASD</p>
+
+</section>
+
+<!-- CHALLENGE POPUP -->
+<div id="challenge">
+ <div class="panel">
+
+  <h2 id="challengeTitle">A Forgotten Echo</h2>
+
+  <p id="challengeQuestion"></p>
+
+  <div id="media"></div>
+
+  <input
+   id="answer"
+   placeholder="Write your answer..."
+   autocomplete="off"
+  >
+
+  <button onclick="checkAnswer()">SUBMIT ANSWER</button>
+
+  <p id="feedback"></p>
+
+ </div>
+</div>
+
+<!-- ENDING -->
+<section id="ending" class="screen">
+
+ <h1>THE LAST ECHO</h1>
+
+ <p>
+ You have gathered every forgotten key.
+ <br><br>
+
+ lazaro ganteng, cakep, keren, anak umi paling kece
+ <br><br>
+
+ i love leon and umi banyak banyak wkwkwkwkwkw
+ <br><br>
+
+ nanti ini di isi riddle pelaku cihuyyyyy
+ <br><br>
+
+ marry christmas please dont call
+ </p>
+
+ <h2>THE ECHOES CONSERVATORY</h2>
+
+</section>
+
+<script>
+
+// ===================================
+// MAIN VARIABLES
+// ===================================
+
+const SIZE = 25;
+
+let map = [];
+
+let player = {
+ x:1,
+ y:1
+};
+
+let keys = [];
+
+let collected = 0;
+
+let activeChallenge = null;
+let activeKey = null;
+
+let hintsUsed = 0;
+let hintedCells = [];
+
+
+// ===================================
+// KEY CHALLENGES
+// ===================================
+
+const keyChallenges = [
+
+ {
+  type:"image",
+  file:"gambar1.jpg",
+  question:"Who is this person?",
+  answer:"ningning"
+ },
+
+ {
+  type:"image",
+  file:"gambar2.jpg",
+  question:"Who is this person?",
+  answer:"seonghyeon"
+ },
+
+ {
+  type:"audio",
+  file:"lagu1.mp3",
+  question:"Guess the song!",
+  answer:"Laskar cinta"
+ },
+
+ {
+  type:"audio",
+  file:"lagu2.mp3",
+  question:"Guess the song!",
+  answer:"Seperti mati lampu"
+ }
+
+];
+
+
+// ===================================
+// HINT CHALLENGES
+// ===================================
+
+const hintChallenges = [
+
+ {
+  type:"image",
+  file:"hint1.jpg",
+  question:"Who is this person?",
+  answer:"keonho"
+ },
+
+ {
+  type:"image",
+  file:"hint2.jpg",
+  question:"Who is this person?",
+  answer:"jing boran"
+ },
+
+ {
+  type:"audio",
+  file:"hint1.mp3",
+  question:"Guess the song!",
+  answer:"sound horeg"
+ },
+
+ {
+  type:"audio",
+  file:"hint2.mp3",
+  question:"Guess the song!",
+  answer:"sambalado"
+ }
+
+];
+
+
+// ===================================
+// START GAME
+// ===================================
+
+function startGame(){
+
+ document.getElementById("welcome").style.display="none";
+
+ document.getElementById("game").style.display="block";
+
+ player = {x:1,y:1};
+ collected = 0;
+ hintsUsed = 0;
+ hintedCells = [];
+ activeChallenge = null;
+ activeKey = null;
+
+ makeMaze();
+ placeKeys();
+ render();
+
+}
+
+
+// ===================================
+// GENERATE MAZE
+// ===================================
+
+function makeMaze(){
+
+ map = Array.from(
+  {length:SIZE},
+  ()=>Array(SIZE).fill(1)
+ );
+
+ function carve(x,y){
+
+  map[y][x] = 0;
+
+  let dirs = [
+   [0,-2],
+   [0,2],
+   [-2,0],
+   [2,0]
+  ];
+
+  dirs.sort(()=>Math.random()-0.5);
+
+  for(let [dx,dy] of dirs){
+
+   let nx = x+dx;
+   let ny = y+dy;
+
+   if(
+    nx>0 &&
+    ny>0 &&
+    nx<SIZE-1 &&
+    ny<SIZE-1 &&
+    map[ny][nx]===1
+   ){
+
+    map[y+dy/2][x+dx/2] = 0;
+
+    carve(nx,ny);
+
+   }
+
+  }
+
+ }
+
+ carve(1,1);
+
+ map[23][23] = 0;
+
+}
+
+
+// ===================================
+// RANDOM KEY PLACEMENT
+// ===================================
+
+function placeKeys(){
+
+ keys = [];
+
+ let spots = [];
+
+ for(let y=1;y<SIZE-1;y++){
+
+  for(let x=1;x<SIZE-1;x++){
+
+   if(
+    map[y][x]===0 &&
+    !(x===1 && y===1) &&
+    !(x===23 && y===23)
+   ){
+
+    spots.push({x,y});
+
+   }
+
+  }
+
+ }
+
+ spots.sort(()=>Math.random()-0.5);
+
+ for(let i=0;i<4;i++){
+
+  keys.push({
+
+   x:spots[i].x,
+   y:spots[i].y,
+   challenge:i,
+   found:false
+
+  });
+
+ }
+
+}
+
+
+// ===================================
+// RENDER MAZE
+// ===================================
+
+function render(){
+
+ let maze = document.getElementById("maze");
+
+ maze.innerHTML = "";
+
+ for(let y=0;y<SIZE;y++){
+
+  for(let x=0;x<SIZE;x++){
+
+   let cell = document.createElement("div");
+
+   cell.className = "cell";
+
+   let distance =
+    Math.abs(x-player.x)+Math.abs(y-player.y);
+
+   if(distance>3){
+
+    cell.classList.add("fog");
+
+   }
+
+   else if(map[y][x]===1){
+
+    cell.classList.add("wall");
+
+   }
+
+   else if(x===player.x && y===player.y){
+
+    cell.classList.add("player");
+
+   }
+
+   else if(x===23 && y===23){
+
+    cell.classList.add("exit");
+
+   }
+
+   else{
+
+    let k = keys.find(
+     k=>k.x===x && k.y===y && !k.found
+    );
+
+    if(k){
+     cell.classList.add("key");
+    }
+
+   }
+
+   if(
+    hintedCells.some(
+     p=>p.x===x && p.y===y
+    ) 
+   ){
+
+    cell.classList.add("hintPath");
+
+   }
+
+   maze.appendChild(cell);
+
+  }
+
+ }
+
+ document.getElementById("count").textContent=collected;
+
+ const finalDoor = document.getElementById("finalDoor");
+
+if (finalDoor) {
+  finalDoor.style.display = collected >= 4 ? "block" : "none";
+}
+
+ document.getElementById("hintCount").textContent=hintsUsed;
+
+}
+
+
+// ===================================
+// PLAYER MOVEMENT
+// ===================================
+
+function move(dx,dy){
+
+ if(activeChallenge) return;
+
+ let nx = player.x+dx;
+ let ny = player.y+dy;
+
+ if(
+  nx<0 ||
+  ny<0 ||
+  nx>=SIZE ||
+  ny>=SIZE ||
+  map[ny][nx]===1
+ ){
+
+  return;
+
+ }
+
+ player = {x:nx,y:ny};
+
+ let k = keys.find(
+  k=>k.x===nx && k.y===ny && !k.found
+ );
+
+ if(k){
+
+  openKeyChallenge(k);
+
+  render();
+
+  return;
+
+ }
+
+ if(nx===23 && ny===23){
+
+  if(collected===4){
+
+   finish();
+
+   return;
+
+  }else{
+
+   document.getElementById("message").textContent=
+    "The exit remains sealed. Find all four keys.";
+
+  }
+
+ }
+
+ render();
+
+}
+
+
+// ===================================
+// SHOW CHALLENGE
+// ===================================
+
+function showChallenge(challenge,title,kind){
+
+ activeChallenge = {
+  challenge:challenge,
+  kind:kind
+ };
+
+ document.getElementById("challengeTitle").textContent=title;
+
+ document.getElementById("challengeQuestion").textContent=
+  challenge.question;
+
+ document.getElementById("feedback").textContent="";
+
+ document.getElementById("answer").value="";
+
+ let media = document.getElementById("media");
+
+ media.innerHTML="";
+
+ if(challenge.type==="image"){
+
+  let img = document.createElement("img");
+
+  img.src = challenge.file;
+  img.stye.filter = "blur(0.5px)"
+  img.alt = "Challenge image";
+
+  media.appendChild(img);
+
+ }else{
+
+  let audio = document.createElement("audio");
+
+  audio.controls = true;
+  audio.src = challenge.file;
+
+  media.appendChild(audio);
+
+ }
+
+ document.getElementById("challenge").style.display="flex";
+
+ document.getElementById("answer").focus();
+
+}
+
+
+// ===================================
+// KEY CHALLENGE
+// ===================================
+
+function openKeyChallenge(k){
+
+ activeKey = k;
+
+ let challenge = keyChallenges[k.challenge];
+
+ showChallenge(
+  challenge,
+  "A FORGOTTEN KEY",
+  "key"
+ );
+
+}
+
+
+// ===================================
+// RANDOM HINT CHALLENGE
+// ===================================
+
+function openHint(){
+
+ if(activeChallenge) return;
+
+ if(hintsUsed>=3){
+
+  document.getElementById("hintStatus").textContent=
+   "No hints remaining.";
+
+  return;
+
+ }
+
+ let remainingKeys = keys.filter(k=>!k.found);
+
+ if(remainingKeys.length===0) return;
+
+ let randomIndex = Math.floor(
+  Math.random()*hintChallenges.length
+ );
+
+ let challenge = hintChallenges[randomIndex];
+
+ showChallenge(
+  challenge,
+  "THE MYSTERIOUS HINT",
+  "hint"
+ );
+
+}
+
+
+// ===================================
+// CHECK ANSWER
+// ===================================
+
+function checkAnswer(){
+
+ if(!activeChallenge) return;
+
+ let userAnswer = document
+  .getElementById("answer")
+  .value
+  .trim()
+  .toLowerCase();
+
+ let correctAnswer = activeChallenge.challenge.answer
+  .trim()
+  .toLowerCase();
+
+ if(userAnswer===correctAnswer){
+
+  let kind = activeChallenge.kind;
+
+  if(kind==="key"){
+
+   activeKey.found = true;
+
+   collected++;
+
+   document.getElementById("message").textContent=
+    "A forgotten key has been recovered.";
+
+  }
+
+  if(kind==="hint"){
+
+   hintsUsed++;
+
+   showGoldenPath();
+
+   document.getElementById("hintStatus").textContent=
+    "The golden trail has appeared.";
+
+   document.getElementById("message").textContent=
+    "Follow the golden trail to find the nearest key.";
+
+  }
+
+  closeChallenge();
+
+  render();
+
+ }else{
+
+  document.getElementById("feedback").textContent=
+   "Incorrect answer. Try again.";
+
+ }
+
+}
+
+
+// ===================================
+// CLOSE CHALLENGE
+// ===================================
+
+function closeChallenge(){
+
+ let media = document.getElementById("media");
+
+ let audio = media.querySelector("audio");
+
+ if(audio){
+
+  audio.pause();
+  audio.removeAttribute("src");
+
+ }
+
+ document.getElementById("challenge").style.display="none";
+
+ activeChallenge = null;
+ activeKey = null;
+
+}
+
+
+// ===================================
+// FIND PATH USING BFS
+// ===================================
+
+function findPath(sx,sy,tx,ty){
+
+ let queue = [
+  {x:sx,y:sy,path:[]}
+ ];
+
+ let visited = new Set([
+  sx+","+sy
+ ]);
+
+ const dirs = [
+  [0,1],
+  [0,-1],
+  [1,0],
+  [-1,0]
+ ];
+
+ while(queue.length){
+
+  let current = queue.shift();
+
+  if(current.x===tx && current.y===ty){
+
+   return current.path;
+
+  }
+
+  for(let [dx,dy] of dirs){
+
+   let x = current.x+dx;
+   let y = current.y+dy;
+
+   let id = x+","+y;
+
+   if(
+    x>=0 &&
+    y>=0 &&
+    x<SIZE &&
+    y<SIZE &&
+    map[y][x]===0 &&
+    !visited.has(id)
+   ){
+
+    visited.add(id);
+
+    queue.push({
+
+     x:x,
+     y:y,
+
+     path:[
+      ...current.path,
+      {x,y}
+     ]
+
+    });
+
+   }
+
+  }
+
+ }
+
+ return [];
+
+}
+
+
+// ===================================
+// GOLDEN HINT PATH
+// ===================================
+
+function showGoldenPath(){
+
+ let remainingKeys = keys.filter(k => !k.found);
+
+ if(remainingKeys.length === 0) return;
+
+ let shortestPath = null;
+
+ for(let k of remainingKeys){
+
+  let path = findPath(
+   player.x,
+   player.y,
+   k.x,
+   k.y
+  );
+
+  if(
+   path.length > 0 &&
+   (
+    shortestPath === null ||
+    path.length < shortestPath.length
+   )
+  ){
+
+   shortestPath = path;
+
+  }
+
+ }
+
+ if(shortestPath){
+
+  // Tampilkan seluruh jalur sampai kunci
+  hintedCells = shortestPath;
+
+ }
+
+}
+// ===================================
+// ENDING
+// ===================================
+
+function finish(){
+
+ document.getElementById("game").style.display="none";
+
+ document.getElementById("ending").style.display="block";
+
+}
+
+
+// ===================================
+// KEYBOARD CONTROL
+// ===================================
+
+document.addEventListener("keydown",function(e){
+
+ if(activeChallenge) return;
+
+ const moves = {
+
+  ArrowUp:[0,-1],
+  w:[0,-1],
+  W:[0,-1],
+
+  ArrowDown:[0,1],
+  s:[0,1],
+  S:[0,1],
+
+  ArrowLeft:[-1,0],
+  a:[-1,0],
+  A:[-1,0],
+
+  ArrowRight:[1,0],
+  d:[1,0],
+  D:[1,0]
+
+ };
+
+ if(moves[e.key]){
+
+  e.preventDefault();
+
+  move(...moves[e.key]);
+
+ }
+
+});
+
+</script>
+
+</body>
+</html>
